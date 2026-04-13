@@ -19,7 +19,7 @@ pip install -r requirements.txt
 6. Click **Create Credentials** > **OAuth client ID**. Choose **Desktop app**.
 7. Keep the given name or change it. Click **Create**.
 8. Download the JSON file from the dialog popup.
-9. Rename the downloaded file to `credentials.json` and place it in the same directory as this README block (`C:\Users\derek\.gemini\antigravity\scratch\ms_to_google_tasks`).
+9. Rename the downloaded file to `credentials.json` and place it in the same directory as this README block and main.py.
 
 ### 3. Configure Microsoft Graph API
 1. Go to the [Microsoft Entra admin center](https://entra.microsoft.com/) as an administrator or with an account that can register applications.
