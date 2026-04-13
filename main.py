@@ -80,13 +80,18 @@ async def main():
             print(f"\nProcessing List: {list_name}")
             
             # Match or create Google List
-            google_list_id = db["lists"].get(ms_list_id)
-            if not google_list_id:
+            google_list_info = db["lists"].get(ms_list_id)
+            if not google_list_info:
                 print(f" -> Creating new list in Google Tasks...")
                 g_list = google_service.tasklists().insert(body={"title": list_name}).execute()
                 google_list_id = g_list["id"]
-                db["lists"][ms_list_id] = google_list_id
+                db["lists"][ms_list_id] = {
+                    "google_id": google_list_id,
+                    "list_name": list_name
+                }
                 save_tracking_db(db)
+            else:
+                google_list_id = google_list_info["google_id"]
             
             # Fetch Tasks in list
             try:
@@ -95,10 +100,15 @@ async def main():
                     for ms_task in ms_tasks_result.value:
                         ms_task_id = ms_task.id
                         title = ms_task.title
-                        
-                        google_task_id = db["tasks"].get(ms_task_id)
-                        if not google_task_id:
+
+                       
+                        google_task_info = db["tasks"].get(ms_task_id)
+                        if google_task_info:
+                            print(f"    - Skipping task: '{title}'")
+                            google_task_id = google_task_info["google_id"]
+                        else:
                             print(f"    - Migrating task: '{title}'")
+
                             g_task_body = {
                                 "title": title,
                                 "notes": ms_task.body.content if ms_task.body else ""
@@ -117,7 +127,11 @@ async def main():
 
                             g_task = google_service.tasks().insert(tasklist=google_list_id, body=g_task_body).execute()
                             google_task_id = g_task["id"]
-                            db["tasks"][ms_task_id] = google_task_id
+                            db["tasks"][ms_task_id] = {
+                                "google_id": google_task_id,
+                                "task_title": title,
+                                "list_name": list_name
+                            }
                             save_tracking_db(db)
                         
                         # Fetch Subtasks (Checklist)
@@ -127,10 +141,13 @@ async def main():
                             if ms_subtasks_result and ms_subtasks_result.value:
                                 for ms_sub in ms_subtasks_result.value:
                                     ms_sub_id = ms_sub.id
-                                    
-                                    google_sub_id = db["subtasks"].get(ms_sub_id)
-                                    if not google_sub_id:
+
+                                    google_sub_info = db["subtasks"].get(ms_sub_id)
+                                    if google_sub_info:
+                                        print(f"      * Skipping subtask: '{ms_sub.display_name}'")
+                                    else:
                                         print(f"      * Migrating subtask: '{ms_sub.display_name}'")
+
                                         g_sub_body = {
                                             "title": ms_sub.display_name
                                         }
@@ -138,8 +155,14 @@ async def main():
                                             g_sub_body["status"] = "completed"
                                             
                                         g_sub = google_service.tasks().insert(tasklist=google_list_id, parent=google_task_id, body=g_sub_body).execute()
-                                        db["subtasks"][ms_sub_id] = g_sub["id"]
+                                        db["subtasks"][ms_sub_id] = {
+                                            "google_id": g_sub["id"],
+                                            "subtask_title": ms_sub.display_name,
+                                            "task_title": title,
+                                            "list_name": list_name
+                                        }
                                         save_tracking_db(db)
+
                         except Exception as e:
                             print(f"      [!] Error fetching subtasks for '{title}': {e}")
                             
